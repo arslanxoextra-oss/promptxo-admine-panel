@@ -1,0 +1,6 @@
+{
+  "name": "PromptXo Admin",
+  "description": "Web admin panel for managing the PromptXo Android app, powered by Firebase project you-prompt-27a23.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

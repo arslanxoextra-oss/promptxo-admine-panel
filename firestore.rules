@@ -1,0 +1,308 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isPanelOrigin(data) {
+      return 'adminPanelSource' in data && data.adminPanelSource == 'promptxo_admin_panel_v2';
+    }
+
+    function isSafeUrl(val) {
+      return val is string && val.size() <= 500 && (
+        val.size() == 0 ||
+        val.matches('^https?://.*')
+      );
+    }
+
+    // Verified admin check: supports an explicit /admins/{uid} allowlist document
+    // plus the bootstrapped owner email (requiring email_verified == true).
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          || request.auth.token.email == 'arslanxoextra@gmail.com'
+        );
+    }
+
+    // Admin allowlist registry (manage via Firebase Console / Admin SDK)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    // Exact active schema validator for Video Posts (posts)
+    function isValidVideoPostCreate(data) {
+      let commonReq = [
+        'title',
+        'thumbUrl',
+        'originalImageUrl',
+        'category',
+        'has2bean',
+        'StepsNumbers',
+        'step1title',
+        'step1description',
+        'step1prompt',
+        'step1toolname',
+        'step1toollink',
+        'createdAt',
+        'adminPanelSource'
+      ];
+      let step2Keys = [
+        'step2title',
+        'step2description',
+        'step2prompt',
+        'step2toolname',
+        'step2toollink'
+      ];
+
+      let baseValid = isPanelOrigin(data)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.thumbUrl is string && data.thumbUrl.size() >= 1 && isSafeUrl(data.thumbUrl)
+        && data.originalImageUrl is string && isSafeUrl(data.originalImageUrl)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.has2bean is bool
+        && data.step1title is string && data.step1title.size() >= 1 && data.step1title.size() <= 200
+        && data.step1description is string && data.step1description.size() <= 500
+        && data.step1prompt is string && data.step1prompt.size() >= 1 && data.step1prompt.size() <= 20000
+        && data.step1toolname is string && data.step1toolname.size() <= 120
+        && data.step1toollink is string && isSafeUrl(data.step1toollink)
+        && data.createdAt == request.time;
+
+      let validOneStep = data.has2bean == false
+        && data.StepsNumbers == '1 Step'
+        && data.keys().hasAll(commonReq)
+        && data.keys().hasOnly(commonReq);
+
+      let validTwoStep = data.has2bean == true
+        && data.StepsNumbers == '2 Steps'
+        && data.keys().hasAll(commonReq.concat(step2Keys))
+        && data.keys().hasOnly(commonReq.concat(step2Keys))
+        && data.step2title is string && data.step2title.size() >= 1 && data.step2title.size() <= 200
+        && data.step2description is string && data.step2description.size() <= 500
+        && data.step2prompt is string && data.step2prompt.size() >= 1 && data.step2prompt.size() <= 20000
+        && data.step2toolname is string && data.step2toolname.size() <= 120
+        && data.step2toollink is string && isSafeUrl(data.step2toollink);
+
+      return baseValid && (validOneStep || validTwoStep);
+    }
+
+    // Exact active schema validator for Image Posts (imageposts)
+    function isValidImagePostCreate(data) {
+      let allowedKeys = [
+        'imagetitle',
+        'imageprompt',
+        'thumbUrl',
+        'originalImageUrl',
+        'category',
+        'createdAt',
+        'adminPanelSource'
+      ];
+      return isPanelOrigin(data)
+        && data.keys().hasAll(allowedKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.imagetitle is string && data.imagetitle.size() >= 1 && data.imagetitle.size() <= 200
+        && data.imageprompt is string && data.imageprompt.size() >= 1 && data.imageprompt.size() <= 20000
+        && data.thumbUrl is string && data.thumbUrl.size() >= 1 && isSafeUrl(data.thumbUrl)
+        && data.originalImageUrl is string && data.originalImageUrl.size() >= 1 && isSafeUrl(data.originalImageUrl)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.createdAt == request.time;
+    }
+
+    function isValidAdUnitId(val) {
+      return val is string && val.size() <= 100 && (
+        val.size() == 0 ||
+        (val.matches('^ca-app-pub-.*/.*$'))
+      );
+    }
+
+    function isValidAdMobAppId(val) {
+      return val is string && val.size() <= 100 && (
+        val.size() == 0 ||
+        (val.matches('^ca-app-pub-.*~.*$'))
+      );
+    }
+
+    function isValidNotificationCreate(data) {
+      let allowed = [
+        'title',
+        'body',
+        'imageUrl',
+        'topic',
+        'targetType',
+        'targetValue',
+        'status',
+        'createdAt'
+      ];
+      return data.keys().hasAll(allowed)
+        && data.keys().hasOnly(allowed)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 500
+        && isSafeUrl(data.imageUrl)
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+        && data.targetType in ['none', 'video_post', 'image_post', 'url']
+        && data.targetValue is string && data.targetValue.size() <= 500
+        && data.status == 'queued'
+        && data.createdAt == request.time;
+    }
+
+    // Video Posts (Post) — public read for Android app; strict adminPanelSource guard on create & delete
+    match /Post/{postId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && isValidId(postId)
+        && isValidVideoPostCreate(request.resource.data);
+      allow update: if false;
+      allow delete: if isAdmin()
+        && isValidId(postId)
+        && isPanelOrigin(resource.data);
+    }
+
+    // Image Posts (imagepost) — public read for Android app; strict adminPanelSource guard on create & delete
+    match /imagepost/{postId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && isValidId(postId)
+        && isValidImagePostCreate(request.resource.data);
+      allow update: if false;
+      allow delete: if isAdmin()
+        && isValidId(postId)
+        && isPanelOrigin(resource.data);
+    }
+
+    // Settings/categories
+    match /Settings/categories {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['homeCategories', 'imageCategories'])
+        && request.resource.data.keys().hasOnly(['homeCategories', 'imageCategories'])
+        && request.resource.data.homeCategories is list
+        && request.resource.data.homeCategories.size() >= 1
+        && request.resource.data.homeCategories.size() <= 30
+        && request.resource.data.homeCategories[0] is string
+        && request.resource.data.imageCategories is list
+        && request.resource.data.imageCategories.size() >= 1
+        && request.resource.data.imageCategories.size() <= 30
+        && request.resource.data.imageCategories[0] is string;
+      allow delete: if false;
+    }
+
+    // Settings/pagination
+    match /Settings/pagination {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'videoInitialCount',
+          'videoLoadMoreCount',
+          'imageInitialCount',
+          'imageLoadMoreCount'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'videoLoadMoreEnabled',
+          'videoInitialCount',
+          'videoLoadMoreCount',
+          'imageLoadMoreEnabled',
+          'imageInitialCount',
+          'imageLoadMoreCount'
+        ])
+        && (!('videoLoadMoreEnabled' in request.resource.data) || request.resource.data.videoLoadMoreEnabled is bool)
+        && (!('imageLoadMoreEnabled' in request.resource.data) || request.resource.data.imageLoadMoreEnabled is bool)
+        && request.resource.data.videoInitialCount is int
+        && request.resource.data.videoInitialCount >= 1
+        && request.resource.data.videoLoadMoreCount is int
+        && request.resource.data.videoLoadMoreCount >= 1
+        && request.resource.data.imageInitialCount is int
+        && request.resource.data.imageInitialCount >= 1
+        && request.resource.data.imageLoadMoreCount is int
+        && request.resource.data.imageLoadMoreCount >= 1;
+      allow delete: if false;
+    }
+
+    // Settings/studio
+    match /Settings/studio {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.studioName is string
+        && request.resource.data.studioName.size() <= 120
+        && request.resource.data.socialLinks is list
+        && request.resource.data.socialLinks.size() <= 30
+        && request.resource.data.contactType in ['whatsapp', 'email', 'phone', 'url']
+        && isSafeUrl(request.resource.data.logoUrl)
+        && isSafeUrl(request.resource.data.contactUrl);
+      allow delete: if false;
+    }
+
+    // AdMob Settings (admob_config/settings)
+    match /admob_config/settings {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'appId',
+          'enabled',
+          'appOpenEnabled',
+          'appOpenAdUnitId',
+          'interstitialEnabled',
+          'interstitialAdUnitId',
+          'interstitialClickInterval',
+          'rewardedEnabled',
+          'rewardedAdUnitId',
+          'rewardedLoadMoreAdUnitId',
+          'rewardedCopyAdUnitId',
+          'rewardedInterval',
+          'nativeEnabled',
+          'nativeAdUnitId',
+          'nativeVideoFeedAdUnitId',
+          'nativeImageFeedAdUnitId',
+          'nativeDetailAdUnitId'
+        ])
+        && (!('appId' in request.resource.data) || isValidAdMobAppId(request.resource.data.appId))
+        && (!('appOpenAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.appOpenAdUnitId))
+        && (!('interstitialAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.interstitialAdUnitId))
+        && (!('interstitialClickInterval' in request.resource.data) || (request.resource.data.interstitialClickInterval is int && request.resource.data.interstitialClickInterval >= 1))
+        && (!('rewardedAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.rewardedAdUnitId))
+        && (!('rewardedLoadMoreAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.rewardedLoadMoreAdUnitId))
+        && (!('rewardedCopyAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.rewardedCopyAdUnitId))
+        && (!('rewardedInterval' in request.resource.data) || (request.resource.data.rewardedInterval is int && request.resource.data.rewardedInterval >= 1))
+        && (!('nativeAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.nativeAdUnitId))
+        && (!('nativeVideoFeedAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.nativeVideoFeedAdUnitId))
+        && (!('nativeImageFeedAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.nativeImageFeedAdUnitId))
+        && (!('nativeDetailAdUnitId' in request.resource.data) || isValidAdUnitId(request.resource.data.nativeDetailAdUnitId));
+      allow delete: if false;
+    }
+
+    // Notifications queue — admin-only read/create; Cloud Functions updates status
+    match /notifications/{notificationId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(notificationId)
+        && isValidNotificationCreate(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // App Links & Policies (exact existing collection spelling: apppolices)
+    match /apppolices/{policyId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isValidId(policyId)
+        && request.resource.data.keys().hasAll(['whatsappchannel', 'rateus', 'privatepolicies'])
+        && request.resource.data.keys().hasOnly(['whatsappchannel', 'rateus', 'privatepolicies'])
+        && isSafeUrl(request.resource.data.whatsappchannel)
+        && isSafeUrl(request.resource.data.rateus)
+        && isSafeUrl(request.resource.data.privatepolicies);
+      allow delete: if false;
+    }
+  }
+}

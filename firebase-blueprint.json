@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "VideoPost": {
+      "title": "VideoPost",
+      "description": "Video prompt post displayed on the PromptXo Android Home screen.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "thumbUrl": { "type": "string", "maxLength": 500 },
+        "originalImageUrl": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 80 },
+        "has2bean": { "type": "boolean" },
+        "StepsNumbers": { "type": "string", "enum": ["1 Step", "2 Steps"] },
+        "step1title": { "type": "string", "maxLength": 200 },
+        "step1description": { "type": "string", "maxLength": 500 },
+        "step1prompt": { "type": "string", "maxLength": 20000 },
+        "step1toolname": { "type": "string", "maxLength": 120 },
+        "step1toollink": { "type": "string", "maxLength": 500 },
+        "step2title": { "type": "string", "maxLength": 200 },
+        "step2description": { "type": "string", "maxLength": 500 },
+        "step2prompt": { "type": "string", "maxLength": 20000 },
+        "step2toolname": { "type": "string", "maxLength": 120 },
+        "step2toollink": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "adminPanelSource": { "type": "string", "enum": ["promptxo_admin_panel_v2"] }
+      },
+      "required": [
+        "title",
+        "thumbUrl",
+        "category",
+        "has2bean",
+        "StepsNumbers",
+        "step1title",
+        "step1prompt",
+        "createdAt",
+        "adminPanelSource"
+      ]
+    },
+    "ImagePost": {
+      "title": "ImagePost",
+      "description": "4:5 image prompt post displayed on the PromptXo Android Images screen.",
+      "type": "object",
+      "properties": {
+        "imagetitle": { "type": "string", "maxLength": 200 },
+        "imageprompt": { "type": "string", "maxLength": 20000 },
+        "thumbUrl": { "type": "string", "maxLength": 500 },
+        "originalImageUrl": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "adminPanelSource": { "type": "string", "enum": ["promptxo_admin_panel_v2"] }
+      },
+      "required": [
+        "imagetitle",
+        "imageprompt",
+        "thumbUrl",
+        "originalImageUrl",
+        "category",
+        "createdAt",
+        "adminPanelSource"
+      ]
+    },
+    "CategoriesSettings": {
+      "title": "CategoriesSettings",
+      "description": "Dynamic category lists for Video and Image feeds.",
+      "type": "object",
+      "properties": {
+        "homeCategories": { "type": "array" },
+        "imageCategories": { "type": "array" }
+      },
+      "required": ["homeCategories", "imageCategories"]
+    },
+    "AdMobSettings": {
+      "title": "AdMobSettings",
+      "description": "AdMob app ID, format switches, ad unit IDs, and intervals.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "maxLength": 100 },
+        "enabled": { "type": "boolean" },
+        "appOpenEnabled": { "type": "boolean" },
+        "appOpenAdUnitId": { "type": "string", "maxLength": 100 },
+        "interstitialEnabled": { "type": "boolean" },
+        "interstitialAdUnitId": { "type": "string", "maxLength": 100 },
+        "interstitialClickInterval": { "type": "integer" },
+        "rewardedEnabled": { "type": "boolean" },
+        "rewardedAdUnitId": { "type": "string", "maxLength": 100 },
+        "rewardedLoadMoreAdUnitId": { "type": "string", "maxLength": 100 },
+        "rewardedCopyAdUnitId": { "type": "string", "maxLength": 100 },
+        "rewardedInterval": { "type": "integer" },
+        "nativeEnabled": { "type": "boolean" },
+        "nativeAdUnitId": { "type": "string", "maxLength": 100 },
+        "nativeVideoFeedAdUnitId": { "type": "string", "maxLength": 100 },
+        "nativeImageFeedAdUnitId": { "type": "string", "maxLength": 100 },
+        "nativeDetailAdUnitId": { "type": "string", "maxLength": 100 }
+      }
+    },
+    "PaginationSettings": {
+      "title": "PaginationSettings",
+      "description": "Initial and Load More batch sizes for Video and Image feeds.",
+      "type": "object",
+      "properties": {
+        "videoLoadMoreEnabled": { "type": "boolean" },
+        "videoInitialCount": { "type": "integer" },
+        "videoLoadMoreCount": { "type": "integer" },
+        "imageLoadMoreEnabled": { "type": "boolean" },
+        "imageInitialCount": { "type": "integer" },
+        "imageLoadMoreCount": { "type": "integer" }
+      },
+      "required": [
+        "videoInitialCount",
+        "videoLoadMoreCount",
+        "imageInitialCount",
+        "imageLoadMoreCount"
+      ]
+    },
+    "NotificationRecord": {
+      "title": "NotificationRecord",
+      "description": "Push notification queue record processed by Cloud Functions + FCM.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 500 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "topic": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "enum": ["none", "video_post", "image_post", "url"] },
+        "targetValue": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["queued", "sent", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "topic", "targetType", "status", "createdAt"]
+    },
+    "AppPolicies": {
+      "title": "AppPolicies",
+      "description": "App external links stored in the existing apppolices collection.",
+      "type": "object",
+      "properties": {
+        "whatsappchannel": { "type": "string", "maxLength": 500 },
+        "rateus": { "type": "string", "maxLength": 500 },
+        "privatepolicies": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["whatsappchannel", "rateus", "privatepolicies"]
+    },
+    "StudioInfo": {
+      "title": "StudioInfo",
+      "description": "Made by Xo Studio profile, social links, and contact details.",
+      "type": "object",
+      "properties": {
+        "screenTitle": { "type": "string" },
+        "splashPrefix": { "type": "string" },
+        "splashStudioName": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "studioName": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "studioSubtitle": { "type": "string" },
+        "badgeText": { "type": "string" },
+        "aboutTitle": { "type": "string" },
+        "aboutDescription": { "type": "string" },
+        "socialSectionTitle": { "type": "string" },
+        "socialSectionSubtitle": { "type": "string" },
+        "socialLinks": { "type": "array" },
+        "contactSectionTitle": { "type": "string" },
+        "contactTitle": { "type": "string" },
+        "contactDescription": { "type": "string" },
+        "contactButtonText": { "type": "string" },
+        "contactType": { "type": "string", "enum": ["whatsapp", "email", "phone", "url"] },
+        "contactEmail": { "type": "string" },
+        "contactEmailSubject": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "contactWhatsappMessage": { "type": "string" },
+        "contactUrl": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/VideoPost" },
+      "description": "Video prompt posts with strict promptxo_admin_panel_v2 delete protection."
+    },
+    "/imageposts/{postId}": {
+      "schema": { "$ref": "#/entities/ImagePost" },
+      "description": "Image prompt posts with strict promptxo_admin_panel_v2 delete protection."
+    },
+    "/Settings/categories": {
+      "schema": { "$ref": "#/entities/CategoriesSettings" },
+      "description": "Dynamic Video and Image categories."
+    },
+    "/Settings/pagination": {
+      "schema": { "$ref": "#/entities/PaginationSettings" },
+      "description": "Initial and Load More pagination counts."
+    },
+    "/Settings/studio": {
+      "schema": { "$ref": "#/entities/StudioInfo" },
+      "description": "Studio branding, social links, and contact details."
+    },
+    "/admob_config/settings": {
+      "schema": { "$ref": "#/entities/AdMobSettings" },
+      "description": "Independent AdMob format toggles, unit IDs, and intervals."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationRecord" },
+      "description": "FCM push notification queue."
+    },
+    "/apppolices/{policyId}": {
+      "schema": { "$ref": "#/entities/AppPolicies" },
+      "description": "App external links and policy URLs (exact collection spelling)."
+    }
+  }
+}
