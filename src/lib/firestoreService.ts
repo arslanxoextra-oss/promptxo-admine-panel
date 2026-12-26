@@ -292,6 +292,13 @@ export async function fetchAdMobSettings(): Promise<AdMobSettings> {
       rewardedEnabled: pickBool('rewardedEnabled'),
       rewardedAdUnitId: pickStr('rewardedAdUnitId'),
       rewardedInterval: pickNum('rewardedInterval', 1),
+      rewardedReferenceDownloadEnabled:
+        typeof primaryData.rewardedReferenceDownloadEnabled === 'boolean'
+          ? (primaryData.rewardedReferenceDownloadEnabled as boolean)
+          : typeof legacyData.rewardedReferenceDownloadEnabled === 'boolean'
+            ? (legacyData.rewardedReferenceDownloadEnabled as boolean)
+            : true,
+      rewardedReferenceDownloadAdUnitId: pickStr('rewardedReferenceDownloadAdUnitId'),
       appOpenEnabled: pickBool('appOpenEnabled'),
       appOpenAdUnitId: pickStr('appOpenAdUnitId'),
     };
@@ -311,6 +318,18 @@ export async function saveAdMobPartial(patch: Partial<AdMobSettings>): Promise<v
       ),
       setDoc(doc(db, 'admob_config', 'settings'), patch, { merge: true }),
     ]);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveReferenceDownloadAdMob(patch: {
+  rewardedReferenceDownloadEnabled?: boolean;
+  rewardedReferenceDownloadAdUnitId?: string;
+}): Promise<void> {
+  const path = 'admob_config/settings';
+  try {
+    await setDoc(doc(db, 'admob_config', 'settings'), patch, { merge: true });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

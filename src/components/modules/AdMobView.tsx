@@ -1,7 +1,11 @@
 import { Loader2, RefreshCw, Save } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { extractReadableError } from '../../lib/firebase';
-import { fetchAdMobSettings, saveAdMobPartial } from '../../lib/firestoreService';
+import {
+  fetchAdMobSettings,
+  saveAdMobPartial,
+  saveReferenceDownloadAdMob,
+} from '../../lib/firestoreService';
 import {
   isValidAdMobAppId,
   isValidAdUnitId,
@@ -52,6 +56,7 @@ export function AdMobView() {
   const [settings, setSettings] = useState<AdMobSettings>({ ...DEFAULT_ADMOB_SETTINGS });
   const [loading, setLoading] = useState(true);
   const [savingAll, setSavingAll] = useState(false);
+  const [savingRefDownload, setSavingRefDownload] = useState(false);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -86,6 +91,61 @@ export function AdMobView() {
       showToast('error', `Failed to update ${label}`, extractReadableError(error));
     } finally {
       setTogglingKey(null);
+    }
+  };
+
+  const handleToggleRefDownload = async (next: boolean) => {
+    const prev = settings.rewardedReferenceDownloadEnabled;
+    setSettings((current) => ({ ...current, rewardedReferenceDownloadEnabled: next }));
+    setTogglingKey('rewardedReferenceDownloadEnabled');
+    try {
+      await saveReferenceDownloadAdMob({ rewardedReferenceDownloadEnabled: next });
+      showToast(
+        'success',
+        `Reference Video Download Rewarded Ad ${next ? 'enabled' : 'disabled'}`
+      );
+    } catch (error) {
+      setSettings((current) => ({ ...current, rewardedReferenceDownloadEnabled: prev }));
+      showToast(
+        'error',
+        'Failed to update Reference Video Download Rewarded Ad',
+        extractReadableError(error)
+      );
+    } finally {
+      setTogglingKey(null);
+    }
+  };
+
+  const handleSaveRefDownload = async () => {
+    const cleanId = settings.rewardedReferenceDownloadAdUnitId.trim();
+    if (!isValidAdUnitId(cleanId)) {
+      showToast(
+        'warning',
+        'Invalid Reference Download Rewarded Ad Unit ID',
+        'Must start with ca-app-pub- and contain /'
+      );
+      return;
+    }
+
+    setSavingRefDownload(true);
+    try {
+      await saveReferenceDownloadAdMob({
+        rewardedReferenceDownloadEnabled: settings.rewardedReferenceDownloadEnabled,
+        rewardedReferenceDownloadAdUnitId: cleanId,
+      });
+      setSettings((current) => ({
+        ...current,
+        rewardedReferenceDownloadAdUnitId: cleanId,
+      }));
+      showToast('success', 'Reference Video Download Rewarded Ad saved');
+    } catch (error) {
+      showToast(
+        'error',
+        'Failed to save Reference Video Download Rewarded Ad',
+        extractReadableError(error)
+      );
+    } finally {
+      setSavingRefDownload(false);
     }
   };
 
@@ -128,6 +188,15 @@ export function AdMobView() {
       return;
     }
 
+    if (!isValidAdUnitId(settings.rewardedReferenceDownloadAdUnitId.trim())) {
+      showToast(
+        'warning',
+        'Invalid Reference Download Rewarded Ad Unit ID',
+        'Must start with ca-app-pub- and contain /'
+      );
+      return;
+    }
+
     const payload: AdMobSettings = {
       appId: cleanAppId,
       enabled: settings.enabled,
@@ -141,6 +210,8 @@ export function AdMobView() {
       rewardedEnabled: settings.rewardedEnabled,
       rewardedAdUnitId: settings.rewardedAdUnitId.trim(),
       rewardedInterval: settings.rewardedInterval,
+      rewardedReferenceDownloadEnabled: settings.rewardedReferenceDownloadEnabled,
+      rewardedReferenceDownloadAdUnitId: settings.rewardedReferenceDownloadAdUnitId.trim(),
       appOpenEnabled: settings.appOpenEnabled,
       appOpenAdUnitId: settings.appOpenAdUnitId.trim(),
     };
@@ -381,6 +452,82 @@ export function AdMobView() {
                 </div>
               );
             })}
+          </section>
+
+          {/* Independent Reference Video Download Rewarded Ad Section */}
+          <section className="rounded-xl border border-white/[0.08] bg-[#141728] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <h3 className="text-sm font-semibold text-white">
+                  Reference Video Download Rewarded Ad
+                </h3>
+                <StatusBadge
+                  variant={settings.rewardedReferenceDownloadEnabled ? 'active' : 'disabled'}
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <ToggleSwitch
+                  id="rewarded-reference-download-enabled"
+                  checked={settings.rewardedReferenceDownloadEnabled}
+                  disabled={
+                    togglingKey === 'rewardedReferenceDownloadEnabled' ||
+                    savingRefDownload ||
+                    savingAll
+                  }
+                  onChange={handleToggleRefDownload}
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveRefDownload}
+                  disabled={savingRefDownload || savingAll}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] px-3.5 py-1.5 text-xs font-medium text-white disabled:opacity-60 whitespace-nowrap"
+                >
+                  {savingRefDownload ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Save
+                </button>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              Turn off to let users download reference videos without watching a rewarded ad. Does
+              not affect Copy Prompt or Load More rewarded ads.
+            </p>
+
+            <div className="border-t border-white/[0.06] pt-4 space-y-1.5">
+              <label
+                htmlFor="rewarded-reference-download-ad-unit-id"
+                className="block text-xs font-medium text-slate-300"
+              >
+                Reference Download Rewarded Ad Unit ID (Optional)
+              </label>
+              <input
+                id="rewarded-reference-download-ad-unit-id"
+                type="text"
+                value={settings.rewardedReferenceDownloadAdUnitId}
+                onChange={(e) =>
+                  setSettings((prev) => ({
+                    ...prev,
+                    rewardedReferenceDownloadAdUnitId: e.target.value,
+                  }))
+                }
+                placeholder="ca-app-pub-xxxxxxxxxxxxxxxx/yyyyyyyyyy"
+                className={inputClass}
+              />
+              <p className="text-xs text-slate-400">
+                Leave blank to automatically reuse the main Rewarded Ad Unit ID (
+                <span className="font-mono text-slate-300">rewardedAdUnitId</span>).
+              </p>
+              {settings.rewardedReferenceDownloadAdUnitId.trim() &&
+                !isValidAdUnitId(settings.rewardedReferenceDownloadAdUnitId) && (
+                  <p className="text-xs text-rose-400">
+                    Must start with ca-app-pub- and contain /
+                  </p>
+                )}
+            </div>
           </section>
         </div>
       )}

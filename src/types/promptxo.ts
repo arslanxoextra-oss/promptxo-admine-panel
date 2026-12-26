@@ -129,6 +129,9 @@ export interface AdMobSettings {
   rewardedAdUnitId: string;
   rewardedInterval: number;
 
+  rewardedReferenceDownloadEnabled: boolean;
+  rewardedReferenceDownloadAdUnitId: string;
+
   appOpenEnabled: boolean;
   appOpenAdUnitId: string;
 }
@@ -227,6 +230,8 @@ export const DEFAULT_ADMOB_SETTINGS: AdMobSettings = {
   rewardedEnabled: false,
   rewardedAdUnitId: '',
   rewardedInterval: 1,
+  rewardedReferenceDownloadEnabled: true,
+  rewardedReferenceDownloadAdUnitId: '',
   appOpenEnabled: false,
   appOpenAdUnitId: '',
 };
